@@ -117,11 +117,31 @@ groups = {
         r'Y:\Data\FCI\Hedwig\hDeltaD_SS65202_sytGCaMP7f\260825\f1\Trial4', #Oct pulses
         r'Y:\Data\FCI\Hedwig\hDeltaD_SS65202_sytGCaMP7f\260826\f1\Trial3', #Oct pulses
         ],
+
+    "hDeltaE_ACV_pulses": [
+        r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\260922\f1\Trial3',
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\260923\f1\Trial2', # ACV pulses
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\261028\f1\Trial3', #ACV
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\261029\f1\Trial4',#ACV
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\261029\f2\Trial3', # ACV
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\261030\f1\Trial4', # ACV
+        ],
+    
+    "hDeltaE_Oct_pulses": [
+        r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\260922\f1\Trial4',
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\260923\f1\Trial1', # Octanol pulses
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\261028\f1\Trial4', # oct
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\261029\f1\Trial3', # Oct
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\261029\f2\Trial2', # Oct
+       r'Y:\Data\FCI\Hedwig\hDeltaE_sytGCaMP7f\261030\f1\Trial3', # Oct
+        ],
     
     "PFNpm_ACV_pulses": [r'Y:\Data\FCI\Hedwig\PFNpm_SS00191\260826\f1\Trial4', # ACV pulses
+                         r'Y:\Data\FCI\Hedwig\PFNpm_SS00191\261013\f1\Trial4'
         ],
     
     "PFNpm_Oct_pulses": [ r'Y:\Data\FCI\Hedwig\PFNpm_SS00191\260826\f1\Trial5', # Oct pulses
+                         r'Y:\Data\FCI\Hedwig\PFNpm_SS00191\261013\f1\Trial5'
         ]
 }
 pulse_data = {}
@@ -129,6 +149,7 @@ regions = {'hDeltaC': np.array(['eb','fsb_upper','fsb_lower']),
            'hDeltaJ': np.array(['eb','fsb_upper','fsb_lower']),
            'hDeltaH': np.array(['eb','fsb_upper','fsb_lower']),
            'hDeltaF': np.array(['fsb']),
+           'hDeltaE': np.array(['fsb']),
            'hDeltaD': np.array(['fsb']),
            'PFNpm': np.array(['pfn_l_16','pfn_r_16'])
            }
@@ -158,13 +179,14 @@ minlen = 50
 tbef = 70
 x = np.arange(-tbef,600)/10
 dchoices = [
-    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','PFNpm'
+    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','hDeltaE','PFNpm'
     ]
 regions_plot = {'hDeltaC': np.array(['fsb_upper']),
            'hDeltaJ': np.array(['fsb_upper']),
            'hDeltaH': np.array(['fsb_upper']),
            'hDeltaF': np.array(['fsb']),
            'hDeltaD': np.array(['fsb']),
+           'hDeltaE': np.array(['fsb']),
            'PFNpm': np.array(['pb_all']),
            }
 
@@ -213,6 +235,71 @@ plt.xlim([-5,15])
 plt.pause(.1)
 plt.savefig(os.path.join(savedir,'ACV_pulse_mean.pdf'))
 
+#%% ACV mean activated, inhibited, inactive
+sets ={'active':['hDeltaH','PFNpm']
+      ,
+      'inhib':['hDeltaC','hDeltaJ'],
+      'neurtral':['hDeltaF','hDeltaD','hDeltaE']}
+regions_plot = {'hDeltaC': np.array(['fsb_upper']),
+           'hDeltaJ': np.array(['fsb_upper']),
+           'hDeltaH': np.array(['fsb_upper']),
+           'hDeltaF': np.array(['fsb']),
+           'hDeltaD': np.array(['fsb']),
+           'hDeltaE': np.array(['fsb']),
+           'PFNpm': np.array(['pb_all']),
+           }
+
+
+colours = uplt.hDelta_colours()
+plt.close('all')
+minlen = 50
+tbef = 70
+x = np.arange(-tbef,600)/10
+
+for si, s in enumerate(sets):
+    dchoices = sets[s]
+    plt.figure()
+    for di,d in enumerate(dchoices):
+        dname = d + '_ACV_pulses'
+        data = pulse_data[dname]
+        print(len(data))
+        meandat = np.zeros((len(x),len(data)))
+        for f in data:
+            cxa = data[f].cxa
+            
+            amp = np.mean(cxa.pdat['wedges_'+regions_plot[d][0]],axis=1)
+            jumps = cxa.get_entries_exits_like_jumps()
+            jumplen = jumps[:,2]-jumps[:,1]
+            jumps = jumps[jumplen>minlen]
+            jumps  = jumps[:15]
+            all_js = np.zeros((len(x),len(jumps)))
+            for i,j in enumerate(jumps):
+                dx = np.arange(j[1]-tbef,j[2])
+                dxnorm = np.arange(j[0],j[1])
+                dxnorm = np.arange(j[0]-10,j[0])
+                nrm = np.mean(amp[dxnorm])
+               # plt.plot(amp[dx],color='k',alpha=0.3)
+                tamp = amp[dx]-nrm
+                amplen  = np.min([600+tbef,len(tamp)])
+                all_js[:amplen,i] = tamp[:amplen]
+                
+            all_js[all_js==0] = np.nan    
+            meandat[:,int(f)] = np.nanmean(all_js,axis=1)
+    
+        
+        plt.plot(x[:200+tbef],meandat[:200+tbef,:],color=colours[d],alpha=0.3)
+        plt.plot(x[:200+tbef],np.nanmean(meandat[:200+tbef,:],1),color=colours[d],alpha=1,linewidth=3,label=d)
+    plt.legend()
+    plt.ylabel('mean dF/F0',fontsize=15)
+    plt.xlabel('time from odour offset (s)',fontsize=15)
+    
+    plt.xticks(np.arange(0,21,5),fontsize=15)
+    plt.yticks(np.arange(-.6,1,.2),fontsize=15)
+    plt.ylim([-.6,.5])
+    plt.fill([-2,0,0,-2],[-.5,-.5,.2,.2],linewidth=0,color=[.8,.8,.8])
+    plt.xlim([-5,15])
+    plt.pause(.1)
+    plt.savefig(os.path.join(savedir,'ACV_pulse_mean' + s+'.pdf'))
 #%% Tau determination
 from scipy.optimize import curve_fit
 
@@ -300,15 +387,17 @@ minlen = 50
 tbef = 70
 x = np.arange(-tbef,600)/10
 dchoices = [
-    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','PFNpm'
+    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','hDeltaE','PFNpm'
     ]
 regions_plot = {'hDeltaC': np.array(['fsb_upper']),
            'hDeltaJ': np.array(['fsb_upper']),
            'hDeltaH': np.array(['fsb_upper']),
            'hDeltaF': np.array(['fsb']),
            'hDeltaD': np.array(['fsb']),
+           'hDeltaE': np.array(['fsb']),
            'PFNpm': np.array(['pb_all']),
            }
+
 
 
 colours = uplt.hDelta_colours()
@@ -362,13 +451,14 @@ minlen = 50
 tbef = 70
 x = np.arange(-tbef,600)/10
 dchoices = [
-    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','PFNpm'
+    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','hDeltaE','PFNpm'
     ]
 regions_plot = {'hDeltaC': np.array(['fsb_upper']),
            'hDeltaJ': np.array(['fsb_upper']),
            'hDeltaH': np.array(['fsb_upper']),
            'hDeltaF': np.array(['fsb']),
            'hDeltaD': np.array(['fsb']),
+           'hDeltaE': np.array(['fsb']),
            'PFNpm': np.array(['pb_all']),
            }
 
@@ -421,14 +511,16 @@ plt.close('all')
 minlen = 50
 tbef = 70
 x = np.arange(-tbef,600)/10
+
 dchoices = [
-    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','PFNpm'
+    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','hDeltaE','PFNpm'
     ]
 regions_plot = {'hDeltaC': np.array(['fsb_upper']),
            'hDeltaJ': np.array(['fsb_upper']),
            'hDeltaH': np.array(['fsb_upper']),
            'hDeltaF': np.array(['fsb']),
            'hDeltaD': np.array(['fsb']),
+           'hDeltaE': np.array(['fsb']),
            'PFNpm': np.array(['pb_all']),
            }
 
@@ -482,15 +574,17 @@ fs = 10 # imaging sample rate (Hz)
 nplot = int(tplot*fs)
 
 dchoices = [
-    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','PFNpm'
+    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','hDeltaE','PFNpm'
     ]
 regions_plot = {'hDeltaC': np.array(['fsb_upper']),
            'hDeltaJ': np.array(['fsb_upper']),
            'hDeltaH': np.array(['fsb_upper']),
            'hDeltaF': np.array(['fsb']),
            'hDeltaD': np.array(['fsb']),
+           'hDeltaE': np.array(['fsb']),
            'PFNpm': np.array(['pb_all']),
            }
+
 
 for d in dchoices:
     dname = d+'_ACV_pulses'
@@ -508,7 +602,7 @@ for d in dchoices:
         t = (edx-onset0)/fs
 
         ax = axs[i]
-        ax.imshow(plotdat,aspect='auto',cmap='Blues',
+        ax.imshow(plotdat,aspect='auto',cmap='Blues',interpolation='None',
                   extent=[t[0],t[-1],plotdat.shape[0],0])
 
         onsets = jumps[:,0]
@@ -529,14 +623,15 @@ fs = 10 # imaging sample rate (Hz)
 nplot = int(tplot*fs)
 
 dchoices = [
-    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD',#'PFNpm'
+    'hDeltaJ','hDeltaC','hDeltaH','hDeltaF','hDeltaD','hDeltaE','PFNpm'
     ]
 regions_plot = {'hDeltaC': np.array(['fsb_upper']),
            'hDeltaJ': np.array(['fsb_upper']),
            'hDeltaH': np.array(['fsb_upper']),
            'hDeltaF': np.array(['fsb']),
            'hDeltaD': np.array(['fsb']),
-          # 'PFNpm': np.array(['pb_all']),
+           'hDeltaE': np.array(['fsb']),
+           'PFNpm': np.array(['pb_all']),
            }
 
 example_fly = {'hDeltaC': 3,
@@ -544,15 +639,17 @@ example_fly = {'hDeltaC': 3,
                'hDeltaH': 3,
                'hDeltaF': 0,
                'hDeltaD': 0,
-              # 'PFNpm': 0
+               'hDeltaE':5,
+              'PFNpm': 0,
                } # tune which fly index is shown as the example for each neuron type
 
-example_cmap = {'hDeltaC': 'Blues',
-                'hDeltaJ': 'Blues',
-                'hDeltaH': 'Blues',
-                'hDeltaF': 'Blues',
-                'hDeltaD': 'Blues',
-               # 'PFNpm': 'Greys'
+example_cmap = {'hDeltaC': 'Greys',
+                'hDeltaJ': 'Greys',
+                'hDeltaH': 'Greys',
+                'hDeltaF': 'Greys',
+                'hDeltaD': 'Greys',
+                'hDeltaE':'Greys',
+               'PFNpm': 'Greys',
                 } # tune the colormap used for each neuron type
 
 fig,axs = plt.subplots(len(dchoices),1,figsize=(8,1.5*len(dchoices)),sharex=True)
@@ -570,7 +667,7 @@ for i,d in enumerate(dchoices):
     t = (edx-onset0)/fs
 
     ax = axs[i]
-    ax.imshow(plotdat,aspect='auto',cmap=example_cmap[d],
+    ax.imshow(plotdat,aspect='auto',cmap=example_cmap[d],interpolation='None',
               extent=[t[0],t[-1],plotdat.shape[0],0],vmin=0,vmax=1)
 
     onsets = jumps[:,0]
@@ -590,7 +687,94 @@ plt.pause(.1)
 plt.savefig(os.path.join(savedir,'Example_ACV_wedge_heatmaps.pdf'))
 
 
+#%% Bump regression average fluorescence and PVA
+# PFN is special because of bridge
+regchoice = ['odour onset', 'odour offset', 'in odour', 
+                                'cos heading pos','cos heading neg', 'sin heading pos', 'sin heading neg',
+                                'angular velocity pos',
+                                #'translational vel dirs',
+                                'translational vel','stationary',
+                                'ramp down since exit','ramp to entry']
+dchoice = 'hDeltaC_ACV_pulses'
+data = pulse_data[dchoice]
+run_colours = ['r','b']
+plt.close('all')
+for f in data:
+    cxa = data[f].cxa
+    if dchoice =='PFN_pm':
+        
+        w = np.append(cxa.pdat['wedges_pfn_r_16'][:,:,np.newaxis],cxa.pdat['wedges_pfn_l_16'][:,:,np.newaxis],axis=2)
+        ca = np.mean(w,axis=2)
+        pvar = ug.get_pvas(w[:,:,0]);pval = ug.get_pvas(w[:,:,1])
+        pva = np.append(pvar[:,np.newaxis],pval[:,np.newaxis],axis=1)
+        
+    else:
+        w = cxa.pdat['wedges_fsb_upper']
+        ca = np.mean(w,axis=1)[:,np.newaxis]
+        pva = ug.get_pvas(w)[:,np.newaxis]
+        
+    if f==0:
+        output_data = np.zeros((len(regchoice),pva.shape[1],2,len(data)))
+        output_data_pva = np.zeros((len(regchoice),pva.shape[1],2,len(data)))
+        
+    for i in range(np.shape(pva)[1]):
+        fc = fci_regmodel(ca[:,i],cxa.ft2,cxa.pv2)
+        fc.run(regchoice)
+        fc.run_dR2(10,fc.xft)
+        plt.figure(101)
+        plt.subplot(1,2,1)
+        plt.plot([0,len(regchoice)],[0, 0],color='k',linestyle='--') 
+        plt.plot(-fc.dR2_mean*np.sign(fc.coeff_cv[:-1]),color=run_colours[i],alpha=.5)
+        
+        output_data[:,i,0,f] = -fc.dR2_mean*np.sign(fc.coeff_cv[:-1])
+        plt.xticks(np.arange(0,len(regchoice)),labels=regchoice,rotation=90)
+        plt.subplots_adjust(bottom=0.4)
+        plt.ylabel('delta R2 * sign(coeffs)')
+        fc.plot_example_flur()
+        plt.xlabel('Regressor name')
+        plt.show()
+        plt.figure(101)
+        plt.subplot(1,2,2)
+        plt.plot([0,len(regchoice)],[0, 0],color='k',linestyle='--') 
+        plt.plot(-fc.dR2_mean*np.sign(fc.coeff_cv[:-1])/fc.cvR2,color=run_colours[i],alpha=.5)
+        
+        output_data[:,i,1,f] = -fc.dR2_mean*np.sign(fc.coeff_cv[:-1])/fc.cvR2
+        plt.xticks(np.arange(0,len(regchoice)),labels=regchoice,rotation=90)
+        plt.subplots_adjust(bottom=0.4)
+        plt.ylabel('delta R2 * sign(coeffs)')
+        plt.show()
 
+        fc = fci_regmodel(pva[:,i],cxa.ft2,cxa.pv2)
+        fc.run(regchoice)
+        fc.run_dR2(10,fc.xft)
+        plt.figure(99)
+        plt.subplot(1,2,1)
+        plt.plot([0,len(regchoice)],[0, 0],color='k',linestyle='--') 
+        plt.plot(-fc.dR2_mean*np.sign(fc.coeff_cv[:-1]),color=run_colours[i],alpha=.5)
+        output_data_pva[:,i,0,f] = -fc.dR2_mean*np.sign(fc.coeff_cv[:-1])
+        plt.xticks(np.arange(0,len(regchoice)),labels=regchoice,rotation=90)
+        plt.subplots_adjust(bottom=0.4)
+        plt.ylabel('delta R2 * sign(coeffs)')
+        plt.show()
+        plt.figure(99)
+        plt.subplot(1,2,2)
+        plt.plot([0,len(regchoice)],[0, 0],color='k',linestyle='--') 
+        plt.plot(-fc.dR2_mean*np.sign(fc.coeff_cv[:-1])/fc.cvR2,color=run_colours[i],alpha=.5)
+        output_data_pva[:,i,1,f] = -fc.dR2_mean*np.sign(fc.coeff_cv[:-1])/fc.cvR2
+        plt.xticks(np.arange(0,len(regchoice)),labels=regchoice,rotation=90)
+        plt.subplots_adjust(bottom=0.4)
+        plt.ylabel('delta R2 * sign(coeffs)')
+        fc.plot_example_flur()
+        plt.xlabel('Regressor name')
+        plt.show()
+
+outmean = np.mean(output_data,axis=3)
+outpmean_pva = np.mean(output_data_pva,axis=3)
+for i in range(2):
+    plt.figure(101)
+    plt.subplot(1,2,i+1)
+    for p in range(pva.shape[1]):
+        plt.plot(outmean[:,p,i],color=run_colours[p],linewidth=2)
 
 
 
